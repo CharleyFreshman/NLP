@@ -1,0 +1,86 @@
+Timeline 
+⽐赛开始时间：2025/12/9
+早⻦定义：我们⿎励同学们尽早提交，不要等到最后⼀刻再发现提交问题。所以设计早⻦奖励。 
+早⻦加分截⽌时间：2025/12/16 上课前
+⽐赛截⽌⽇期：2025/12/22 23:55
+汇报时间：2025/12/23 课堂时间，每⼈5分钟。 
+技术报告与代码提交截⾄时间：2025/12/28
+最终提交的内容 
+⼀个"学号_姓名"形式的压缩⽂件(.zip或者.rar)，包含以下两个内容 
+1. 完整可运⾏的代码 
+2. 说明.pdf， 包括以下内容 
+1. 介绍代码运⾏的⽅法及命令，并对必要的运⾏过程进⾏截图说明（包含对训练和测试过程也进
+⾏截图，越详细越好） 
+2. 详细的pipeline流程，介绍你是如何设计整个系统的，给出你的参考论⽂和使⽤技术详细细
+节，很⼤影响你的评分。
+期末项目评分标准 
+期末采⽤⼤作业形式考核，共有两个题⽬，⼆选⼀完成。若都完成按分数⾼的给分 
+期末项⽬总分为100分，分为以下两个部分： 
+Kaggle平台成绩排名--------------------------------分值：70分 
+现场汇报 & 项⽬报告-------------------------------分值：30分 
+若使⽤外部⼤模型，只允许使⽤外部聊天接⼝，不允许调⽤其它外部⾼级AI接⼝或⼯具库，若被查处，
+直接判0。 
+项⽬汇报：在最后⼀节课上进⾏5分钟的⽅法汇报（需要准备PPT）。⿎励同学做汇报。希望本课程成绩
+获得B-（>75 分)及以上的同学必须汇报。 
+务必将Kaggle排⾏榜的名字，改为 SUFE-你的名字-你的学号，否则视为⽆效提交。
+题目⼀：AI文本检测 
+项目背景 
+随着LLM能力的发展，互联网上人类与AI的发言越来越难以肉眼判别，如何通过NLP技术稳定判断文本
+是由AI还是人类生成成为一个研究热点。
+你的任务是：给定一个训练集和一份测试文件，实现一个多分类AI文本检测器，去判断有可能被修改过
+的文本是否由AI生成，并在已有的ai列表中判断文本属于谁生成的。
+其中，训练集覆盖多领域、涵盖测试集中出现的所有模型语料原始数据，测试集数据分布与训练集大体
+一致，但大部分数据经过一定的“攻击”，诸如单词删除、单字互换，错误拼写等。
+以下会对AI与人类各举⼀个例⼦说明：
+例如：对标题为 VW album track list/lyric sheet inquiry? 的Reddit文档如下
+I bought a "Modern vampires of the city" on vinyl recently, and I was wondering if anyone had 
+information on the nature of the track list? Its on the backside of the poster, and its a normal 
+tracklist and lyric sheet except there’s some things circled and underlined and stuff. I looked it up, 
+and I thought origionally that it was supposed to look like a playbook, like football, but it looks like 
+the marks are intentional to the numbers and stuff so then I thought, maybe it was them planning 
+their album? And they just decided to add some flair to the track list? Either way, im curious, and a 
+quick Google search didn’t work, so I figured you guys would know better than me. I would love 
+any input I could get
+我通过’Write just the body of a Reddit post titled "VW album track list/lyric sheet inquiry?".‘的提示
+词
+要求模型帮我生成一段文字。
+Hello everyone, I recently got my hands on a vinyl copy of VW’s latest album and I am absolutely 
+loving it! The production, the melodies, and the lyrics are just top-notch. I’ve been obsessively 
+listening to it and can’t get enough. However, I was wondering if anyone has access to or knows 
+where I can find the track list and lyric sheet for the album? I’ve been searching online but haven’t 
+had much luck so far. I would really love to dive deeper into the lyrics and understand the 
+meaning behind some of the songs. If anyone can point me in the right direction or has any 
+information, I would greatly appreciate it. Thanks in advance!
+你需要判别文档一为human，而文档二为chatgpt（模型除了chatgpt，还有mistral和llama）。
+同时为了提高区分度，对部分数据进行了“攻击”。详见：
+https://arxiv.org/pdf/2405.07940
+以下是一段由模型生成的原文：
+This is probably my favorite action movie of 2011, can’t wait to see Fast and Furious 6. Bringing 
+back Vin Diesel and the late Paul Walker was a great idea, making this franchise better than ever. 
+The action was great and suspenseful, and the new cast members were amazing. This is a must
+see.
+我们通过省掉若干个字母拼写对其进行攻击：
+This is probably my favorite action movie of 2011, can’t wait to see Fast and Furious 6. Bringing 
+back Vin Diesel and the late Paul Walker was a grat idea, making this franchise better than ever. 
+The action was grate and suspenseful, and the new cast members were amazing. This is a must
+see.
+你需要在被攻击的情况下判别准确文字的具体分类。
+项目参与方式 
+具体的数据集及项⽬介绍，已经发布在Kaggle竞赛平台上，你需要从以下链接进⼊该项⽬，注册账号并
+加⼊竞赛。（必须从下⾯的邀请链接中进⼊）： 
+项⽬邀请链接：
+https://www.kaggle.com/t/800e8a3711c7425db8170d6495d19507
+利⽤train.csv⽂件中的数据训练你的模型，然后对test.csv⽂件中的数据进⾏预测，以 submittion.csv格
+式上传到平台。然后该平台会⾃动对你提交的结果进⾏评分，并显⽰出你当前的排名。
+注意事项 
+1. 本任务可以使⽤任何方法和任何数据集，欢迎同学们踊跃尝试。
+2. 务必将Kaggle排⾏榜的名字，改为 SUFE-你的名字-你的学号，否则视为⽆效提交。 
+3. 我们使⽤分类正确率作为评估指标，并仅接受正确率不低于0.6的提交。若正确率< 0.6，视为⽆效
+提交。 
+4. 成绩排名得分：若你的总排名是a（从0开始计算），共有b位同学，那么你的得分为基础分值 (b
+a)/b。其中，基础分值可能与同学们总体表现浮动。 
+5. 在⽐赛进⾏期间，提交后可以获得公有测试集的准确率，仅代表当前排名成绩。⽐赛结束后，会⾃
+动在私有测试集上评估准确率，并作为最终成绩。 
+6. 早⻦加分：如果你在2025/12/16前提交了有效的结果（正确率⾼于0.6），不论排名，课程总成绩
++2分。
+7. 有任何项⽬介绍上的疑问，欢迎邮件咨询助教 
