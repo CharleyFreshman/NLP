@@ -1,4 +1,6 @@
-__pycache__/
+*.csv
+csv/
 out/
-*.npy
-submission_*.csv
+*.log
+__pycache__/
+题目1.txt
