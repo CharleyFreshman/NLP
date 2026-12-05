@@ -34,16 +34,16 @@
 
 ## 文件
 
-- `gbdt_char.py` — 字符 + word 双特征 LightGBM 主流程
-- `BERT_full.py` — DeBERTa-v3 微调与 3 种子集成
-- `prior_fix.py` — 概率 → 先验校正 → 提交
+- `advanced_model.py` — 基线：word TF-IDF + 统计特征 + LightGBM（0.715）
+- `gbdt_char.py` — 字符 + word 双特征 LightGBM（0.752）
+- `combine.py` — **最终方案**：树模型与微调 DeBERTa 的概率融合 + 先验校正（0.770）
 
 ## 运行
 
 ```bash
-python gbdt_char.py            # CPU，3 折约 25 分钟
-python BERT_full.py            # GPU，约 40 分钟
-python prior_fix.py NAME out/xxx_test.npy
+python advanced_model.py       # 基线
+python gbdt_char.py            # 字符 n-gram 主流程，CPU 约 25 分钟
+python combine.py              # 融合出提交（需先训练 DeBERTa 分支并落盘概率）
 ```
 
 依赖：`numpy` `pandas` `lightgbm` `scikit-learn` `scipy`；`torch` `transformers` 仅语义分支需要。
