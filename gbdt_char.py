@@ -1,5 +1,7 @@
-"""gbdt 增强：word TF-IDF + 字符 n-gram TF-IDF（抗拼写攻击）+ 融合
-折分与 gbdt_user_repro 一致：干净数据 + 2/3 攻击折训练，val = 1/3 各类攻击行
+"""字符 n-gram 与 word 特征的对照实验（抗拼写攻击），含 word+char 融合
+折分：训练集 = 干净数据 + 2/3 攻击行（label 1/2/3）；
+      val = 全部 label-0 攻击行 + 1/3 的 label 1/2/3 攻击行
+注：该 val 与训练文档同源，分数较线上偏高，仅用于同口径比较。
 """
 import os
 import numpy as np

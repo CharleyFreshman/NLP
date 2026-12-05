@@ -1,4 +1,4 @@
-"""最终方案：字符 n-gram LightGBM 与微调 DeBERTa 的概率融合 + 先验校正
+"""最终方案：字符 + word TF-IDF LightGBM 与微调 DeBERTa 的概率融合 + 先验校正
     python combine.py              # 全流程（需 GPU，DeBERTa 3 种子微调）
     python combine.py --tree-only  # 只跑树模型分支
 DeBERTa 概率缓存在 out/bert_*.npy，存在即复用。
@@ -174,10 +174,10 @@ def main():
 
     bert_va, bert_te = "out/bert_val.npy", "out/bert_test.npy"
     tree_only = "--tree-only" in sys.argv
-    if os.path.exists(bert_va) and os.path.exists(bert_te):
-        b_va, b_te = np.load(bert_va), np.load(bert_te)
-    elif tree_only:
+    if tree_only:
         b_va, b_te = None, None
+    elif os.path.exists(bert_va) and os.path.exists(bert_te):
+        b_va, b_te = np.load(bert_va), np.load(bert_te)
     else:
         b_va, b_te = train_bert(train, val, test)
         np.save(bert_va, b_va)
