@@ -37,7 +37,6 @@
 - `advanced_model.py` — 基线：word TF-IDF + 统计特征 + LightGBM（0.715）
 - `gbdt_char.py` — word / 字符 n-gram / 两者拼接三组特征对照；只用字符特征（三折平均）即 0.752，word+char 拼接融合 0.741，均低于前者
 - `combine.py` — **最终方案**：word+char TF-IDF 树模型与微调 DeBERTa 按 0.45:0.55 融合 + 先验校正（0.770）
-- `csv/` — 提交归档，文件名 `均值_线上分数`
 - `archive/` — 早期版本与历史副本，不参与运行
 - `上传.bat` — 提交并推送本仓库
 
