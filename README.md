@@ -43,7 +43,8 @@
 ```bash
 python advanced_model.py       # 基线
 python gbdt_char.py            # 字符 n-gram 主流程，CPU 约 25 分钟
-python combine.py              # 融合出提交（需先训练 DeBERTa 分支并落盘概率）
+python combine.py              # 全流程：树模型 + DeBERTa 微调 + 融合（GPU）
+python combine.py --tree-only  # 只跑树模型分支
 ```
 
 依赖：`numpy` `pandas` `lightgbm` `scikit-learn` `scipy`；`torch` `transformers` 仅语义分支需要。

@@ -1,9 +1,11 @@
-"""最终方案：字符级 LightGBM 与微调 DeBERTa 的概率融合 + 先验校正
-树模型分支在此训练；DeBERTa 分支的概率由 3 种子微调产出（out/bert_test.npy）。
-用法: python combine.py            # 训练树模型并融合出提交
-      python combine.py --tree-only  # 只训练树模型，落盘概率
+"""最终方案：字符 n-gram LightGBM 与微调 DeBERTa 的概率融合 + 先验校正
+    python combine.py              # 全流程（需 GPU，DeBERTa 3 种子微调）
+    python combine.py --tree-only  # 只跑树模型分支
+DeBERTa 概率缓存在 out/bert_*.npy，存在即复用。
 """
 import os
+import re
+import sys
 import numpy as np
 import pandas as pd
 import lightgbm as lgb
@@ -27,12 +29,15 @@ PARAMS = {
 TEST_DIST = {0: 546, 1: 133, 2: 110, 3: 211}
 TRAIN_DIST = {0: 5100, 1: 1799, 2: 1431, 3: 1668}
 RATIO_W = {k: (TEST_DIST[k] / 1000) / (TRAIN_DIST[k] / 9998) for k in range(4)}
+
+MODEL_NAME = "microsoft/deberta-v3-base"
+MAX_LEN, EPOCHS, LR, BS, ACCUM = 320, 3, 2e-5, 16, 2
+SEEDS = [42, 7, 2024]
 HOMOGLYPH_MAP = {'а': 'a', 'ɑ': 'a', 'е': 'e', 'і': 'i', 'ɪ': 'i', 'о': 'o', 'υ': 'u',
                  'μ': 'u', 'с': 'c', 'ѕ': 's', 'ʐ': 'z', 'п': 'n', 'м': 'm', 'ω': 'w', 'ӏ': 'l'}
 
 
 def preprocess_text(text, max_words=512, keep_head=256, keep_tail=256):
-    import re
     text = re.sub(r'[\u200b\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e]', '', str(text))
     for c, r in HOMOGLYPH_MAP.items():
         text = text.replace(c, r)
@@ -77,37 +82,119 @@ def load():
             tr.loc[val_idx].reset_index(drop=True), te)
 
 
-def main():
-    train, val, test = load()
+def train_tree(train, val, test):
     vw, vc = make_vec("word"), make_vec("char")
     X_tr = hstack([vw.fit_transform(train["text"]), vc.fit_transform(train["text"])]).tocsr()
     X_va = hstack([vw.transform(val["text"]), vc.transform(val["text"])]).tocsr()
     X_te = hstack([vw.transform(test["text"]), vc.transform(test["text"])]).tocsr()
-
-    y_tr, y_va = train["label"].values, val["label"].values
+    y_tr = train["label"].values
     dtr = lgb.Dataset(X_tr, label=y_tr, weight=np.array([RATIO_W[y] for y in y_tr]))
-    dva = lgb.Dataset(X_va, label=y_va, reference=dtr)
+    dva = lgb.Dataset(X_va, label=val["label"].values, reference=dtr)
     model = lgb.train(PARAMS, dtr, valid_sets=[dva], callbacks=[lgb.early_stopping(100, verbose=False)])
-    p_tree_val, p_tree_te = model.predict(X_va), model.predict(X_te)
-    np.save("out/tree_val.npy", p_tree_val)
-    np.save("out/tree_test.npy", p_tree_te)
-    w = float(np.average(y_va == p_tree_val.argmax(1), weights=TRUE_PRIOR[y_va]))
-    print(f"树模型 val={w:.4f} acc={accuracy_score(y_va, p_tree_val.argmax(1)):.4f}")
+    p_va, p_te = model.predict(X_va), model.predict(X_te)
+    print(f"树模型 val={np.average(val['label'].values == p_va.argmax(1), weights=TRUE_PRIOR[val['label'].values]):.4f} "
+          f"iter={model.best_iteration}")
+    return p_va, p_te
 
-    bert_path = "out/bert_test.npy"
-    if not os.path.exists(bert_path):
-        print(f"缺少 {bert_path}，仅输出树模型提交")
-        blended = p_tree_te
+
+def encode_texts(texts, tok, max_len):
+    enc = tok(list(texts), add_special_tokens=False)
+    budget = max_len - tok.num_special_tokens_to_add()
+    head = budget // 2
+    ids = [tok.build_inputs_with_special_tokens(
+        seq[:head] + seq[-(budget - head):] if len(seq) > budget else seq)
+        for seq in enc["input_ids"]]
+    return {"input_ids": ids, "attention_mask": [[1] * len(i) for i in ids]}
+
+
+def make_dataset_cls():
+    from torch.utils.data import Dataset
+
+    class Enc(Dataset):
+        def __init__(self, enc, labels=None):
+            self.enc, self.labels = enc, labels
+
+        def __len__(self):
+            return len(self.enc["input_ids"])
+
+        def __getitem__(self, i):
+            item = {k: self.enc[k][i] for k in self.enc}
+            if self.labels is not None:
+                item["labels"] = int(self.labels[i])
+            return item
+
+    return Enc
+
+
+def train_bert(train, val, test):
+    import torch
+    from transformers import (AutoTokenizer, AutoConfig, AutoModelForSequenceClassification,
+                              Trainer, TrainingArguments, DataCollatorWithPadding, set_seed)
+    Tok = AutoTokenizer.from_pretrained(MODEL_NAME)
+    Enc = make_dataset_cls()
+    tr_enc = Enc(encode_texts(train["text"], Tok, MAX_LEN), train["label"].tolist())
+    va_enc = Enc(encode_texts(val["text"], Tok, MAX_LEN), val["label"].tolist())
+    te_enc = Enc(encode_texts(test["text"], Tok, MAX_LEN))
+    use_bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+    p_va = np.zeros((len(val), 4))
+    p_te = np.zeros((len(test), 4))
+
+    for si, seed in enumerate(SEEDS):
+        set_seed(seed)
+        cfg = AutoConfig.from_pretrained(MODEL_NAME, num_labels=4, hidden_dropout_prob=0.1,
+                                         attention_probs_dropout=0.1, classifier_dropout=0.1)
+        model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, config=cfg)
+        args = TrainingArguments(
+            output_dir=f"./out/bf{si}", per_device_train_batch_size=BS,
+            per_device_eval_batch_size=BS * 4, gradient_accumulation_steps=ACCUM,
+            learning_rate=LR, num_train_epochs=EPOCHS, warmup_ratio=0.06, weight_decay=0.01,
+            max_grad_norm=1.0, label_smoothing_factor=0.05, lr_scheduler_type="cosine",
+            logging_steps=100, eval_strategy="epoch", save_strategy="no",
+            fp16=torch.cuda.is_available() and not use_bf16, bf16=use_bf16,
+            dataloader_num_workers=4, report_to="none", disable_tqdm=True, seed=seed)
+        trainer = Trainer(model=model, args=args, train_dataset=tr_enc, eval_dataset=va_enc,
+                          data_collator=DataCollatorWithPadding(Tok))
+        trainer.train()
+        out = trainer.predict(va_enc)
+        p_va += torch.softmax(torch.tensor(out.predictions), -1).numpy()
+        p_te += torch.softmax(torch.tensor(trainer.predict(te_enc).predictions), -1).numpy()
+        print(f"  seed{seed} val acc={accuracy_score(out.label_ids, out.predictions.argmax(-1)):.4f}")
+        del model, trainer
+        torch.cuda.empty_cache()
+
+    p_va, p_te = p_va / len(SEEDS), p_te / len(SEEDS)
+    print(f"DeBERTa 集成 val={np.average(val['label'].values == p_va.argmax(1), weights=TRUE_PRIOR[val['label'].values]):.4f}")
+    return p_va, p_te
+
+
+def main():
+    train, val, test = load()
+    print(f"train={len(train)} val={len(val)} test={len(test)}")
+    t_va, t_te = train_tree(train, val, test)
+
+    bert_va, bert_te = "out/bert_val.npy", "out/bert_test.npy"
+    tree_only = "--tree-only" in sys.argv
+    if os.path.exists(bert_va) and os.path.exists(bert_te):
+        b_va, b_te = np.load(bert_va), np.load(bert_te)
+    elif tree_only:
+        b_va, b_te = None, None
     else:
-        p_bert_val, p_bert_te = np.load("out/bert_val.npy"), np.load(bert_path)
+        b_va, b_te = train_bert(train, val, test)
+        np.save(bert_va, b_va)
+        np.save(bert_te, b_te)
+
+    if b_va is None:
+        blended = t_te
+    else:
+        y_va = val["label"].values
         best = (0.0, -1)
         for a in np.arange(0, 1.001, 0.05):
-            s = float(np.average(y_va == (a * p_bert_val + (1 - a) * p_tree_val).argmax(1),
+            s = float(np.average(y_va == (a * b_va + (1 - a) * t_va).argmax(1),
                                  weights=TRUE_PRIOR[y_va]))
             if s > best[1]:
                 best = (a, s)
         print(f"DeBERTa 权重={best[0]:.2f} 融合 val={best[1]:.4f}")
-        blended = best[0] * p_bert_te + (1 - best[0]) * p_tree_te
+        blended = best[0] * b_te + (1 - best[0]) * t_te
 
     ids = test["ID"].values
     for t in (0.8, 0.9, 1.0):
