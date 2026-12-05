@@ -23,7 +23,7 @@
 | `submission_gbdt-0.977.csv`          | **0.715** |
 | `submission_gbdt-0.924.csv`          | 0.697     |
 | `submission_s65-0.974.csv`           | 0.679     |
-| `submission_atk-0.948.csv          ` | **0.668** |
+| `submission_atk-0.948.csv`           | **0.668** |
 
 ## 结论
 
