@@ -16,14 +16,14 @@
 ## 提交记录
 
 | 提交                                   | 准确率       |
-| ------------------------------------ | ------ |
+| ------------------------------------ | --------- |
 | `submission_blendcb-t0.8-0.983.csv`  | **0.770** |
 | `submission_gbdtchar-t0.9-0.960.csv` | 0.752     |
-| `submission_blendwc-t0.90-0.968.csv` | 0.741     |
 | `submission_gbdt_user-0.923.csv`     | 0.728     |
-| `submission_gbdt-0.977.csv`          | 0.715     |
+| `submission_gbdt-0.977.csv`          | **0.715** |
 | `submission_gbdt-0.924.csv`          | 0.697     |
 | `submission_s65-0.974.csv`           | 0.679     |
+| `submission_atk-0.948.csv          ` | **0.668** |
 
 ## 结论
 
