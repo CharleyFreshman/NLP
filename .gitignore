@@ -1,6 +1,7 @@
-*.csv
-csv/
-out/
-*.log
 __pycache__/
-题目1.txt
+.env
+*.log
+out/
+csv/
+submission*.csv
+上传.bat

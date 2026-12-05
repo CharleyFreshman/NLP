@@ -19,7 +19,6 @@
 | ------------------------------------ | --------- |
 | `submission_treechar-t0.9-0.940.csv` | **0.774** |
 | `submission_blendcb-t0.8-0.983.csv`  | 0.770     |
-| `submission_treechar-t0.8-0.977.csv` | 0.766     |
 | `submission_gbdtchar-t0.9-0.960.csv` | 0.752     |
 | `submission_gbdt_user-0.923.csv`     | 0.728     |
 | `submission_gbdt-0.977.csv`          | **0.715** |
