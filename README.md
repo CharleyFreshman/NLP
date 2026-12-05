@@ -1,4 +1,4 @@
-# AI 生成文本检测（SUFE NLP 课程竞赛，2025.12）
+# AI 生成文本检测（SUFE-NLP-25-Autumn-Project-1）
 
 4 分类判别文本来源：human / ChatGPT / Llama / Mistral。测试文本经过对抗扰动（同形异义字、零宽字符、拼写与同义替换等 11 种）。指标为 4 类准确率，门槛 0.60。
 
